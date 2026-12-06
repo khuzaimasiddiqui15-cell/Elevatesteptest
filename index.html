@@ -352,6 +352,135 @@ footer{border-top:1px solid var(--line);padding:72px 0 120px;background:#080808}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.js .rv{opacity:1;transform:none}}
 </style>
 </head>
+<!-- ===== ElevateStep motion upgrade v2 ===== -->
+<style>
+#es-progress{position:fixed;top:0;left:0;height:3px;width:100%;background:#ff3b30;transform:scaleX(0);transform-origin:0 0;z-index:99998}
+.es-cursor{position:fixed;left:-18px;top:-18px;width:36px;height:36px;border:1.5px solid rgba(255,255,255,.6);border-radius:50%;pointer-events:none;z-index:99999;transition:width .3s,height .3s,margin .3s,background .3s}
+.es-cursor.big{width:64px;height:64px;margin:-14px;background:rgba(255,59,48,.18)}
+.es-tilt{transform-style:preserve-3d;will-change:transform;transition-property:opacity,border-color,background,box-shadow!important}
+</style>
+
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Product","name":"ElevateStep Air Insole","description":"Adjustable air-cushion height insoles. Stack 1-4 layers for 3, 5, 7 or 9cm of heel lift.","brand":{"@type":"Brand","name":"ElevateStep"},"offers":{"@type":"Offer","priceCurrency":"USD","price":"19.99","availability":"https://schema.org/InStock","url":"https://elevatesteptest.vercel.app"}}
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lenis@1/dist/lenis.min.js"></script>
+<script>
+(function(){
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const fine=matchMedia('(hover:hover) and (pointer:fine)').matches;
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+gsap.registerPlugin(ScrollTrigger);
+
+/* smooth scroll */
+if(!reduce){
+  const lenis=new Lenis({lerp:0.09});
+  lenis.on('scroll',ScrollTrigger.update);
+  gsap.ticker.add(t=>lenis.raf(t*1000));
+  gsap.ticker.lagSmoothing(0);
+  $$('[role=dialog],[class*=modal],[class*=cart],[class*=chat],[class*=drawer]').forEach(e=>e.setAttribute('data-lenis-prevent',''));
+  document.addEventListener('click',e=>{
+    const a=e.target.closest('a[href^="#"]'); if(!a) return;
+    const h=a.getAttribute('href'); if(h==='#'||h.length<2) return;
+    const t=$(h); if(!t) return;
+    e.preventDefault(); lenis.scrollTo(t,{offset:-70,duration:1.4});
+  });
+}
+
+/* progress bar */
+const bar=document.createElement('div'); bar.id='es-progress'; document.body.append(bar);
+ScrollTrigger.create({start:0,end:'max',onUpdate:s=>bar.style.transform='scaleX('+s.progress+')'});
+
+/* headline word reveal */
+function splitWords(el){
+  const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),nodes=[],out=[];
+  while(w.nextNode()) nodes.push(w.currentNode);
+  nodes.forEach(n=>{
+    if(!n.textContent.trim()) return;
+    const f=document.createDocumentFragment();
+    n.textContent.split(/(\s+)/).forEach(p=>{
+      if(p===''||/^\s+$/.test(p)){f.append(p);return;}
+      const o=document.createElement('span'); o.style.cssText='display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.12em';
+      const i=document.createElement('span'); i.style.display='inline-block'; i.textContent=p;
+      o.append(i); f.append(o); out.push(i);
+    });
+    n.replaceWith(f);
+  });
+  return out;
+}
+const h1=$('h1');
+if(h1&&!reduce) gsap.from(splitWords(h1),{yPercent:110,rotate:4,duration:1.1,ease:'expo.out',stagger:.07,delay:.15});
+
+/* HERO: real product photo with 3D tilt + float + scroll drift */
+const hero=h1&&(h1.closest('section')||h1.parentElement);
+if(hero&&!reduce){
+  const imgs=$$('img',hero);
+  const main=imgs.find(i=>/overview/i.test(i.alt))||imgs[0];
+  if(main){
+    const box=main.parentElement;
+    if(getComputedStyle(box).position==='static') box.style.position='relative';
+    box.style.perspective='1100px';
+    main.style.willChange='transform';
+    gsap.set(main,{transformPerspective:1100,transformOrigin:'50% 60%'});
+    // gentle float
+    gsap.to(main,{y:-12,duration:2.8,ease:'sine.inOut',repeat:-1,yoyo:true});
+    // entrance
+    gsap.from(main,{opacity:0,scale:.92,rotateX:12,duration:1.4,ease:'expo.out',delay:.3});
+    // scroll drift
+    gsap.to(main,{yPercent:-8,scale:1.04,ease:'none',scrollTrigger:{trigger:hero,start:'top top',end:'bottom top',scrub:true}});
+    if(fine){
+      const rx=gsap.quickTo(main,'rotateX',{duration:.9,ease:'power3'}),ry=gsap.quickTo(main,'rotateY',{duration:.9,ease:'power3'});
+      hero.addEventListener('pointermove',e=>{
+        const r=hero.getBoundingClientRect();
+        const x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;
+        ry(x*16); rx(-y*12);
+      });
+      hero.addEventListener('pointerleave',()=>{ry(0);rx(0);});
+    }else{
+      // touch devices: tilt with scroll
+      gsap.fromTo(main,{rotateY:-10},{rotateY:10,ease:'none',scrollTrigger:{trigger:hero,start:'top top',end:'bottom top',scrub:true}});
+    }
+  }
+}
+
+/* scroll reveals (skips your existing .rv) */
+if(!reduce){
+  $$('section h2,section h3,section p,section li,section details').forEach(el=>{
+    if(el.closest('.rv,#shop')||hero&&hero.contains(el)||el.parentElement.closest('li,details')) return;
+    gsap.from(el,{y:40,opacity:0,duration:1,ease:'power3.out',scrollTrigger:{trigger:el,start:'top 88%',once:true}});
+  });
+  $$('.bc img').forEach(img=>{
+    if(getComputedStyle(img.parentElement).overflow!=='hidden') return;
+    gsap.set(img,{scale:1.14});
+    gsap.fromTo(img,{yPercent:-5},{yPercent:5,ease:'none',scrollTrigger:{trigger:img.parentElement,start:'top bottom',end:'bottom top',scrub:true}});
+  });
+}
+
+/* tilt, magnetic buttons, cursor (desktop only) */
+if(fine&&!reduce){
+  new Set($$('section article,.bc,section [class*=card],section a[href="#shop"]:has(strong)')).forEach(el=>{
+    el.classList.add('es-tilt');
+    el.addEventListener('pointermove',e=>{
+      const r=el.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;
+      gsap.to(el,{rotateY:x*8,rotateX:-y*8,transformPerspective:900,duration:.4,ease:'power2.out'});
+    });
+    el.addEventListener('pointerleave',()=>gsap.to(el,{rotateX:0,rotateY:0,duration:.8,ease:'elastic.out(1,.6)'}));
+  });
+  $$('a[href="#shop"]:not(:has(strong))').forEach(b=>{
+    const xTo=gsap.quickTo(b,'x',{duration:.5,ease:'power3'}),yTo=gsap.quickTo(b,'y',{duration:.5,ease:'power3'});
+    b.addEventListener('pointermove',e=>{const r=b.getBoundingClientRect();xTo((e.clientX-r.left-r.width/2)*.25);yTo((e.clientY-r.top-r.height/2)*.25);});
+    b.addEventListener('pointerleave',()=>{xTo(0);yTo(0);});
+  });
+  const c=document.createElement('div'); c.className='es-cursor'; document.body.append(c);
+  const cx=gsap.quickTo(c,'x',{duration:.35,ease:'power3'}),cy=gsap.quickTo(c,'y',{duration:.35,ease:'power3'});
+  addEventListener('pointermove',e=>{cx(e.clientX);cy(e.clientY);});
+  document.addEventListener('pointerover',e=>c.classList.toggle('big',!!e.target.closest('a,button,input,summary')));
+}
+})();
+</script>
+<!-- ===== end upgrade v2 ===== -->
 <body>
 
 <nav><div class="wrap nav-in">
